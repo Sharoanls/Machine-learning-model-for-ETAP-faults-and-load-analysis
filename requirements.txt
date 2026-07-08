@@ -2,7 +2,8 @@ streamlit
 pandas
 numpy
 plotly
-scikit-learn
-imbalanced-learn
+torch
+torch-geometric
 catboost
-
+scikit-learn
+joblib
