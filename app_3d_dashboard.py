@@ -221,6 +221,13 @@ for bus_idx in range(9):
         v_data[fault_start:, idx_b] = drop_b + np.random.normal(0, 0.02, SEQ_LEN - fault_start)
         v_data[fault_start:, idx_c] = drop_c + np.random.normal(0, 0.02, SEQ_LEN - fault_start)
 
+# ----- Fault location detection (used by the location map + verdict panel) -----
+FAULT_PU_THRESHOLD = 0.95
+faulted_bus_indices = [i for i in range(NUM_BUSES) if user_pu_inputs[i] < FAULT_PU_THRESHOLD]
+primary_fault_idx = None
+if faulted_bus_indices:
+    primary_fault_idx = min(faulted_bus_indices, key=lambda i: user_pu_inputs[i])
+
 tab1, tab2, tab3, tab4 = st.tabs(["🔴 INFERENCE & WAVEFORMS", "📈 TEST SET METRICS", "🗄️ INPUT DATA", "🤖 AI ARCHITECTURE"])
 
 with tab1:
@@ -238,6 +245,22 @@ with tab1:
             <div style="font-size: 1rem; color: #94A3B8; margin-top: 5px;">CONFIDENCE: {conf:.2f}%</div>
         </div>
         """, unsafe_allow_html=True)
+
+        if primary_fault_idx is not None:
+            st.markdown(f"""
+            <div class="glow-card" style="border-left: 5px solid #EF4444;">
+                <div class="card-title">📍 FAULT LOCATION</div>
+                <div class="card-value" style="font-size: 1.3rem; color: #EF4444;">{bus_names[primary_fault_idx]}</div>
+                <div style="font-size: 0.9rem; color: #94A3B8; margin-top: 5px;">Lowest PU reading: {user_pu_inputs[primary_fault_idx]:.2f} · {len(faulted_bus_indices)} bus(es) affected</div>
+            </div>
+            """, unsafe_allow_html=True)
+        else:
+            st.markdown("""
+            <div class="glow-card" style="border-left: 5px solid #38BDF8;">
+                <div class="card-title">📍 FAULT LOCATION</div>
+                <div class="card-value" style="font-size: 1.3rem; color: #38BDF8;">None — All Buses Nominal</div>
+            </div>
+            """, unsafe_allow_html=True)
         
         st.markdown("#### ℹ️ FAULT INFORMATION")
         if pred_class == "Normal":
@@ -273,6 +296,54 @@ with tab1:
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(color="white"))
         )
         st.plotly_chart(fig, use_container_width=True)
+
+    st.markdown("---")
+    st.markdown("### 📍 FAULT LOCATION MAP")
+    st.markdown("Single-line diagram of the 3 windmill feeders (Generator → Collector → PCC). The affected bus and line segment are highlighted in red based on your slider inputs.")
+
+    # Layout: 3 windmills (rows) x 3 stages (Gen, Col, PCC) (columns)
+    stage_labels = ["Gen", "Col", "PCC"]
+    node_x, node_y, node_color, node_size, node_label, hover_text = [], [], [], [], [], []
+    for i in range(NUM_BUSES):
+        wm = i // 3
+        stage = i % 3
+        node_x.append(stage)
+        node_y.append(-wm)
+        is_faulted = i in faulted_bus_indices
+        is_primary = (i == primary_fault_idx)
+        node_color.append("#EF4444" if is_faulted else "#38BDF8")
+        node_size.append(46 if is_primary else (34 if is_faulted else 22))
+        node_label.append(f"WM{wm+1} {stage_labels[stage]}")
+        hover_text.append(f"{bus_names[i]}<br>PU: {user_pu_inputs[i]:.2f}<br>Status: {'FAULTED' if is_faulted else 'Normal'}")
+
+    fig_topo = go.Figure()
+
+    # Edges: Gen-Col and Col-PCC within each windmill feeder
+    for wm in range(3):
+        gen_idx, col_idx, pcc_idx = wm*3, wm*3+1, wm*3+2
+        for a, b in [(gen_idx, col_idx), (col_idx, pcc_idx)]:
+            edge_faulted = (a in faulted_bus_indices) or (b in faulted_bus_indices)
+            fig_topo.add_trace(go.Scatter(
+                x=[node_x[a], node_x[b]], y=[node_y[a], node_y[b]],
+                mode='lines',
+                line=dict(color="#EF4444" if edge_faulted else "#334155", width=5 if edge_faulted else 2),
+                hoverinfo='skip', showlegend=False
+            ))
+
+    fig_topo.add_trace(go.Scatter(
+        x=node_x, y=node_y, mode='markers+text',
+        marker=dict(size=node_size, color=node_color, line=dict(width=2, color='white')),
+        text=node_label, textposition="bottom center", textfont=dict(color="white", size=11),
+        hovertext=hover_text, hoverinfo='text', showlegend=False
+    ))
+
+    fig_topo.update_layout(
+        paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(30, 41, 59, 0.3)',
+        xaxis=dict(visible=False, range=[-0.6, 2.6]),
+        yaxis=dict(visible=False, range=[-2.6, 0.6]),
+        height=380, margin=dict(l=20, r=20, t=20, b=20)
+    )
+    st.plotly_chart(fig_topo, use_container_width=True)
 
     st.markdown("---")
     st.markdown("### 🧩 META-LEARNER FUSION ANALYSIS")
