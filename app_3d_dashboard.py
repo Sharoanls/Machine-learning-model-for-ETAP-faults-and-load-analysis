@@ -13,9 +13,6 @@ import os
 
 from ensemble_model import SpatialTemporalStackedEnsemble
 
-# ==========================================
-# 1. Dashboard Configuration & Custom CSS
-# ==========================================
 st.set_page_config(page_title="Vestas V90 Substation AI", layout="wide", page_icon="⚡", initial_sidebar_state="expanded")
 
 st.markdown("""
@@ -82,9 +79,7 @@ st.markdown("""
 </p>
 """, unsafe_allow_html=True)
 
-# ==========================================
-# 2. Windmill Specifications
-# ==========================================
+
 st.markdown("### ⚙️ VESTAS V90-1.8/2.0 MW SPECIFICATIONS")
 c1, c2, c3, c4, c5, c6 = st.columns(6)
 with c1:
@@ -102,9 +97,7 @@ with c6:
 
 st.markdown("---")
 
-# ==========================================
-# 3. Load Models
-# ==========================================
+
 NUM_BUSES = 9
 SEQ_LEN = 100
 CLASSES = {0: "Normal", 1: "LG", 2: "LL", 3: "LLG", 4: "LLLG"}
@@ -140,9 +133,7 @@ if not all([cat_model, graph_info, pt_model]):
     st.error("Models not found! Please ensure you have trained the model using train_demo.py.")
     st.stop()
 
-# ==========================================
-# 4. Sidebar: User Input
-# ==========================================
+
 st.sidebar.markdown("### 🎛️ FAULT SIMULATOR")
 st.sidebar.markdown("Specify the Voltage Per Unit (PU) drops across the 9 buses to simulate a fault and classify it using the AI models.")
 
@@ -166,9 +157,7 @@ with st.sidebar.expander("Windmill 3 Inputs", expanded=True):
 
 simulate_btn = st.sidebar.button("⚡ CLASSIFY INPUT SIGNAL", use_container_width=True)
 
-# ==========================================
-# 5. Inference Logic
-# ==========================================
+
 def extract_features(v_data, edge_index):
     cnn_x = torch.tensor(v_data.T, dtype=torch.float32).unsqueeze(0)
     
@@ -215,7 +204,6 @@ def run_inference(v_data):
         
     return CLASSES[final_pred_idx], confidence, cat_probs[0], cnn_embed.numpy()[0], gnn_embed.numpy()[0], final_probs
 
-# Generate simulated sequence
 fault_start = 20
 v_data = np.ones((SEQ_LEN, 27))
 v_data += np.random.normal(0, 0.01, (SEQ_LEN, 27))
@@ -233,9 +221,6 @@ for bus_idx in range(9):
         v_data[fault_start:, idx_b] = drop_b + np.random.normal(0, 0.02, SEQ_LEN - fault_start)
         v_data[fault_start:, idx_c] = drop_c + np.random.normal(0, 0.02, SEQ_LEN - fault_start)
 
-# ==========================================
-# 6. UI Layout
-# ==========================================
 tab1, tab2, tab3, tab4 = st.tabs(["🔴 INFERENCE & WAVEFORMS", "📈 TEST SET METRICS", "🗄️ INPUT DATA", "🤖 AI ARCHITECTURE"])
 
 with tab1:
